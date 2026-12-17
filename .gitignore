@@ -1,0 +1,18 @@
+# 依赖与构建产物
+node_modules/
+release/
+dist/
+*.log
+
+# 本地测试产物
+test/shots/
+test/report.html
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 榜单样本（可用 test/fetch-fixture.sh 重新抓取）
+test/fixture_hf_dl100.json
