@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>AI 算力探测器</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="aurora a1"></div>
+  <div class="aurora a2"></div>
+
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">
+          <svg viewBox="0 0 40 40" width="38" height="38" fill="none">
+            <defs>
+              <linearGradient id="lg" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#2dd4bf"/><stop offset="1" stop-color="#818cf8"/>
+              </linearGradient>
+            </defs>
+            <rect x="7" y="7" width="26" height="26" rx="7" stroke="url(#lg)" stroke-width="2.4"/>
+            <rect x="14" y="14" width="12" height="12" rx="3" fill="url(#lg)" fill-opacity=".22" stroke="url(#lg)" stroke-width="1.6"/>
+            <path d="M16 27v5M24 27v5M16 8v5M24 8v5M8 16h5M8 24h5M27 16h5M27 24h5" stroke="url(#lg)" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="20" cy="20" r="2.3" fill="url(#lg)"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>AI 算力探测器</h1>
+          <p>读取本机配置 · 评估 AI 算力 · 推测可运行的大模型</p>
+        </div>
+      </div>
+      <div class="actions">
+        <span id="platformBadge" class="pill">—</span>
+        <button id="btnExport" class="btn ghost" disabled>导出报告</button>
+        <button id="btnRescan" class="btn primary">重新检测</button>
+      </div>
+    </header>
+
+    <!-- 扫描中 -->
+    <section id="viewScan" class="view-scan">
+      <div class="radar">
+        <div class="ring r1"></div>
+        <div class="ring r2"></div>
+        <div class="ring r3"></div>
+        <div class="sweep"></div>
+        <div class="core">AI</div>
+      </div>
+      <h2>正在检测本机硬件</h2>
+      <p id="scanStep" class="scan-step">初始化检测环境…</p>
+      <div class="progress"><div id="scanBar"></div></div>
+    </section>
+
+    <!-- 结果 -->
+    <section id="viewResult" class="view-result hidden">
+      <div class="hero">
+        <div class="card score-card">
+          <div class="gauge">
+            <svg viewBox="0 0 148 148">
+              <defs>
+                <linearGradient id="gg" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#2dd4bf"/>
+                  <stop offset="1" stop-color="#818cf8"/>
+                </linearGradient>
+              </defs>
+              <circle class="gauge-track" cx="74" cy="74" r="62" />
+              <circle id="gaugeArc" class="gauge-arc" cx="74" cy="74" r="62" />
+            </svg>
+            <div class="gauge-center">
+              <span id="scoreNum">0</span>
+              <small>综合分 / 100</small>
+            </div>
+          </div>
+          <div class="score-meta">
+            <div class="grade-row">
+              <span id="gradeBadge" class="grade-badge">–</span>
+              <div>
+                <div class="grade-title"><span id="gradeTitle">评估中</span><span class="grade-sub">AI 算力等级</span></div>
+              </div>
+            </div>
+            <p id="gradeDesc" class="grade-desc"></p>
+            <p id="refLine" class="ref-line"></p>
+          </div>
+        </div>
+        <div class="card kpi-card" id="kpiCard"></div>
+      </div>
+
+      <div class="card hw-card">
+        <div class="card-head">
+          <h3>硬件档案</h3>
+          <span class="hint">实时读取自本机</span>
+        </div>
+        <div class="hw-grid" id="hwGrid"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="card subs-card">
+          <div class="card-head"><h3>算力细分</h3><span class="hint">四项加权得出综合分</span></div>
+          <div id="subsList"></div>
+        </div>
+        <div class="card rec-card">
+          <div class="card-head"><h3>大模型适配结论</h3><span class="hint">Q4_K_M 量化</span></div>
+          <div class="capacity" id="capacityBox"></div>
+          <div class="rec-title">推荐本地模型</div>
+          <div class="rec-list" id="recList"></div>
+        </div>
+      </div>
+
+      <div class="card models-card">
+        <div class="card-head">
+          <h3>大模型运行适配表</h3>
+          <span id="modelsHint" class="hint">按 Q4_K_M 量化、约 8K 上下文估算生成速度</span>
+        </div>
+        <div class="legend">
+          <span><i class="dot great"></i>极佳 ≥30 tok/s</span>
+          <span><i class="dot good"></i>流畅 12–30</span>
+          <span><i class="dot ok"></i>可用 5–12</span>
+          <span><i class="dot slow"></i>可加载·偏慢 &lt;5</span>
+          <span><i class="dot warn"></i>内存混合运行</span>
+          <span><i class="dot no"></i>无法运行</span>
+        </div>
+        <div class="table-wrap">
+          <table class="models">
+            <thead>
+              <tr><th>模型</th><th>类型</th><th>参数量</th><th>Q4 体积</th><th title="Hugging Face 主仓库近 30 天下载量">近 30 天下载</th><th>适配状态</th><th>预计生成速度</th></tr>
+            </thead>
+            <tbody id="modelsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card notes-card">
+        <div class="card-head"><h3>估算口径与提示</h3></div>
+        <ul id="notesList"></ul>
+      </div>
+
+      <footer class="foot">硬件检测全部在本机完成，不上传任何硬件信息 · 大模型榜单需联网获取 · AI 算力探测器 v1.1.0</footer>
+    </section>
+
+    <!-- 错误 -->
+    <section id="viewError" class="view-error hidden">
+      <div class="err-icon">!</div>
+      <h2>检测失败</h2>
+      <p id="errMsg"></p>
+      <button id="btnRetry" class="btn primary">重试</button>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
