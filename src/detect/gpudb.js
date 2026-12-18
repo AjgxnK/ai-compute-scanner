@@ -90,6 +90,10 @@ const NVIDIA_LAPTOP = [
 
 // 专业卡 / 数据中心卡（FP16 张量算力单独给出）
 const NVIDIA_PRO = [
+  [/rtx\s*pro\s*6000/, 'RTX PRO 6000 Blackwell', 96, 125.5, 1792],
+  [/rtx\s*pro\s*5000/, 'RTX PRO 5000 Blackwell', 48, 91.6, 1344],
+  [/rtx\s*pro\s*4500/, 'RTX PRO 4500 Blackwell', 32, 51.0, 896],
+  [/rtx\s*pro\s*4000/, 'RTX PRO 4000 Blackwell', 24, 34.2, 672],
   [/b300/, 'Blackwell B300', 288, 110.0, 8000, 3500],
   [/b200/, 'Blackwell B200', 180, 80.0, 8000, 2250],
   [/h200/, 'H200', 141, 67.0, 4800, 989],
