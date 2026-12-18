@@ -33,6 +33,7 @@
       </div>
       <div class="actions">
         <span id="platformBadge" class="pill">—</span>
+        <button id="btnDevice" class="btn ghost">搜索其他设备</button>
         <button id="btnExport" class="btn ghost" disabled>导出报告</button>
         <button id="btnRescan" class="btn primary">重新检测</button>
       </div>
@@ -54,14 +55,18 @@
 
     <!-- 结果 -->
     <section id="viewResult" class="view-result hidden">
+      <div id="simBanner" class="sim-banner hidden">
+        <div class="sim-left"><span class="sim-tag">模拟配置</span><span id="simText"></span></div>
+        <button id="btnBackLocal" class="btn ghost sm">返回本机结果</button>
+      </div>
+      <div id="simSources" class="sim-sources hidden"></div>
       <div class="hero">
         <div class="card score-card">
           <div class="gauge">
             <svg viewBox="0 0 148 148">
               <defs>
                 <linearGradient id="gg" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#2dd4bf"/>
-                  <stop offset="1" stop-color="#818cf8"/>
+                  <stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#818cf8"/>
                 </linearGradient>
               </defs>
               <circle class="gauge-track" cx="74" cy="74" r="62" />
@@ -135,7 +140,7 @@
         <ul id="notesList"></ul>
       </div>
 
-      <footer class="foot">硬件检测全部在本机完成，不上传任何硬件信息 · 大模型榜单需联网获取 · AI 算力探测器 v1.1.0</footer>
+      <footer class="foot">硬件检测全部在本机完成，不上传任何硬件信息 · 大模型榜单需联网获取 · AI 算力探测器 v1.4.0</footer>
     </section>
 
     <!-- 错误 -->
@@ -145,6 +150,45 @@
       <p id="errMsg"></p>
       <button id="btnRetry" class="btn primary">重试</button>
     </section>
+  </div>
+
+  <!-- 搜索其他设备 -->
+  <div id="deviceModal" class="modal-mask hidden">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="搜索其他设备">
+      <div class="modal-head">
+        <div>
+          <h3>搜索其他设备 / 硬件</h3>
+          <p class="modal-sub">两类搜索分开：<b>整机</b>（笔记本 / 迷你主机 / 台式机）与<b>单个硬件</b>（显卡 / 处理器）。未收录的机型会在后台联网解析配置；硬件可选更大内存（最高 1TB）与多张显卡并联，全部附信息源链接。</p>
+        </div>
+        <button id="devClose" class="icon-btn" aria-label="关闭">×</button>
+      </div>
+      <div class="dev-tabs">
+        <button type="button" class="dev-tab active" data-tab="device">整机 · 笔记本 / 迷你主机</button>
+        <button type="button" class="dev-tab" data-tab="hardware">硬件搜索 · 显卡 / 处理器</button>
+      </div>
+      <div class="dev-search">
+        <input id="devQuery" type="text" placeholder="例如：mac mini m6" autocomplete="off" spellcheck="false" />
+        <button id="devSearchBtn" class="btn primary">搜索</button>
+      </div>
+      <div id="devExamples" class="dev-examples"></div>
+      <div id="devEmpty" class="dev-empty hidden"></div>
+      <div id="devResults" class="dev-results"></div>
+      <div id="devSources" class="dev-sources hidden"></div>
+      <div id="devConfig" class="dev-config hidden">
+        <div class="dev-config-fields">
+          <label>内存
+            <select id="devRam"></select>
+          </label>
+          <label id="devExtraWrap"><span id="devExtraLabel">GPU 核心数</span>
+            <select id="devExtra"></select>
+          </label>
+          <label id="devCountWrap" class="hidden"><span id="devCountLabel">显卡数量</span>
+            <select id="devGpuCount"></select>
+          </label>
+        </div>
+        <button id="devApply" class="btn primary">用此配置匹配大模型</button>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>

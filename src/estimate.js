@@ -35,7 +35,19 @@ function pickAccelerator(profile) {
   const dedicated = gpus.filter((g) => !g.igpu && g.vramGB > 0);
   if (dedicated.length) {
     dedicated.sort((a, b) => b.fp16 - a.fp16);
-    return { acc: dedicated[0], dedicated: true };
+    const base = dedicated[0];
+    const count = dedicated.length;
+    if (count === 1) return { acc: base, dedicated: true };
+    // 多显卡并联：显存与算力相加，带宽按单卡保守估算（张量并行下逐字延迟不会更低）
+    const sum = (k) => dedicated.reduce((s, g) => s + (Number(g[k]) || 0), 0);
+    const poolGB = dedicated.reduce((s, g) => s + Math.max(0.5, (g.vramGB || 0) - 0.8), 0);
+    return {
+      acc: {
+        ...base, name: `${count} × ${base.name}`, baseName: base.name, count,
+        fp16: +sum('fp16').toFixed(2), fp32: +sum('fp32').toFixed(2), vramGB: +sum('vramGB').toFixed(2), poolGB,
+      },
+      dedicated: true,
+    };
   }
   const apple = gpus.find((g) => g.vendor === 'apple');
   if (apple) return { acc: apple, dedicated: false };
@@ -68,7 +80,7 @@ function estimate(profile, catalog) {
   let hybridPool = 0;
 
   if (dedicated) {
-    pool = Math.max(0.5, acc.vramGB - 0.8);
+    pool = acc.poolGB != null ? acc.poolGB : Math.max(0.5, acc.vramGB - 0.8);
     bw = acc.bw;
     eff = 0.60;
     fitMode = 'dedicated';
@@ -176,6 +188,10 @@ function estimate(profile, catalog) {
 
   // 说明 / 提示
   const notes = [];
+  if (profile.simulated) {
+    notes.push(`当前为搜索得到的其他设备模拟配置（${profile.simulated.name}），并非本机实际硬件，结果按该配置的理论规格估算。`);
+    if (profile.simulated.note) notes.push(profile.simulated.note + '。');
+  }
   const fetchedAt = cat.fetchedAt || null;
   if (cat.live) {
     notes.push(`模型清单为实时获取：${cat.source} 当前近 30 天下载量最高的 text-generation 开源模型（取前 ${models.length} 个，抓取于 ${fmtTime(fetchedAt)}）。下载量仅统计主仓库、不含 GGUF 等社区转载，热度会随社区使用变化。`);
@@ -188,6 +204,7 @@ function estimate(profile, catalog) {
   if (!dedicated && !isAppleUnified && !acc.cpuFallback) notes.push('仅检测到核显：大模型推理依赖系统内存，速度约为理论带宽的 35%，建议优先使用 Q4 量化的小参数模型。');
   if (acc.cpuFallback) notes.push('未检测到可用 GPU：按纯 CPU + 内存带宽估算，速度较慢。');
   if (acc.estimated) notes.push('显卡型号未在内置规格库中，算力按显存规模保守估算，结果仅供参考。');
+  if (dedicated && acc.count > 1) notes.push(`多显卡估算：按 ${acc.count} 张 ${acc.baseName} 并联（张量并行）处理，显存与算力按 ${acc.count} 倍相加，带宽仍按单卡保守估算，实际还受卡间互联与框架支持影响。`);
   if (isAppleUnified) notes.push('Apple Silicon 采用统一内存架构：显存与系统内存共享，这里按内存总量的约 72% 作为 GPU 可用上限（系统默认建议值）。');
   if (dedicated && acc.vramGB > 0 && acc.vramGB <= 4) notes.push('显存不超过 4GB：建议使用 3B–4B 级 Q4 模型，或开启 CPU 混合推理运行 7B–8B 模型。');
   if (profile.ram.totalGB < 16) notes.push('内存小于 16GB：同时运行模型与系统应用容易吃紧内存，推荐 3B–8B 级小模型。');
@@ -195,7 +212,7 @@ function estimate(profile, catalog) {
 
   return {
     accelerator: {
-      name: acc.name, vendor: acc.vendor, dedicated, unified: fitMode === 'unified',
+      name: acc.name, baseName: acc.baseName || acc.name, count: acc.count || 1, vendor: acc.vendor, dedicated, unified: fitMode === 'unified',
       fp32: r1(fp32), fp16: r1(fp16), bw: r1(bw), vramGB: acc.vramGB || 0, matched: acc.matched !== false,
     },
     pools: {
