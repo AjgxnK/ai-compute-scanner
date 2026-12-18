@@ -1,7 +1,7 @@
 {
   "name": "ai-compute-scanner",
   "productName": "AI 算力探测器",
-  "version": "1.1.0",
+  "version": "1.4.0",
   "description": "读取本机硬件配置，评估 AI 算力并推测可运行的大模型",
   "main": "src/main.js",
   "author": "AI Compute Scanner",
@@ -35,7 +35,13 @@
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
       "target": [
-        { "target": "dmg", "arch": ["x64", "arm64"] }
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
       ],
       "artifactName": "AI-Compute-Scanner-${version}-mac-${arch}.${ext}"
     },
@@ -43,15 +49,33 @@
       "title": "AI 算力探测器 ${version}",
       "artifactName": "AI-Compute-Scanner-${version}-mac-${arch}.${ext}",
       "contents": [
-        { "x": 130, "y": 220 },
-        { "x": 410, "y": 220, "type": "link", "path": "/Applications" }
+        {
+          "x": 130,
+          "y": 220
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
       ]
     },
     "win": {
       "icon": "build/icon.ico",
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "artifactName": "AI-Compute-Scanner-${version}-win-${arch}-setup.${ext}"
     },

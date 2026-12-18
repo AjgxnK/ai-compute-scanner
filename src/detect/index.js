@@ -28,6 +28,7 @@ async function detectAll(progress = () => {}, opts = {}) {
     profile,
     estimate: est,
     catalog: est.catalog,
+    catalogData: catalog,
     generatedAt: new Date().toISOString(),
     appVersion: pkg.version,
   };
