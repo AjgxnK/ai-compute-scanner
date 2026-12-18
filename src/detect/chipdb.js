@@ -110,4 +110,70 @@ function estimateRamBandwidth(type, speedMTs, channels) {
   return +((ch * sp * 8) / 1000).toFixed(1);
 }
 
-module.exports = { lookupAppleChip, estimateCpuGflops, detectNpu, estimateRamBandwidth };
+/**
+ * 对规格表中尚未收录的 Apple 芯片（如 M6、M6 Pro）按代际规律推算规格。
+ * 以 M5 各档位为基线，每代（d 代）：带宽 ×1.27^d、每 GPU 核心算力 ×1.10^d、ANE ×1.15^d、CPU ×1.12^d。
+ * 返回结果带 estimated: true，调用方应提示“未收录·估算”。
+ */
+const APPLE_TIER_BASE = {
+  '': { bw: 153, gpuCores: 10, tfPerCore: 0.49, ane: 38, cpuGF: 1100, cpuCores: 10 },
+  Pro: { bw: 307, gpuCores: 20, tfPerCore: 0.49, ane: 38, cpuGF: 1900, cpuCores: 12 },
+  Max: { bw: 614, gpuCores: 40, tfPerCore: 0.49, ane: 38, cpuGF: 2300, cpuCores: 16 },
+  Ultra: { bw: 1228, gpuCores: 80, tfPerCore: 0.49, ane: 38, cpuGF: 4600, cpuCores: 32 },
+};
+
+function estimateAppleChip(cpuName) {
+  // A 系列（如 A18 Pro，出现在入门 Mac / iPad 上）：不在 M 系列规格表内，按手机级统一内存芯片保守估算
+  const a = String(cpuName || '').match(/apple\s+a(\d{1,2})\s*(pro|max)?/i);
+  if (a) {
+    const gen = parseInt(a[1], 10);
+    const rawA = a[2] ? a[2].toLowerCase() : '';
+    const tierA = rawA ? rawA[0].toUpperCase() + rawA.slice(1) : '';
+    const keyA = `A${gen}${tierA ? ' ' + tierA : ''}`;
+    const baseA = tierA ? { bw: 68, gpuCores: 6, tfPerCore: 0.36, ane: 35, cpuGF: 420, cpuCores: 6 } : { bw: 52, gpuCores: 5, tfPerCore: 0.30, ane: 25, cpuGF: 300, cpuCores: 6 };
+    const step = Math.max(0, gen - 18);
+    const bwA = +(baseA.bw * Math.pow(1.08, step)).toFixed(1);
+    const tfA = +(baseA.tfPerCore * Math.pow(1.06, step)).toFixed(3);
+    return {
+      key: keyA, bw: bwA, gpuCores: baseA.gpuCores, gpuFp32: +(baseA.gpuCores * tfA).toFixed(2),
+      aneTops: +(baseA.ane * Math.pow(1.06, step)).toFixed(1), cpuGF: Math.round(baseA.cpuGF * Math.pow(1.06, step)),
+      cpuCores: baseA.cpuCores, tfPerCore: tfA, estimated: true,
+      note: `规格表未收录 ${keyA}（A 系列芯片），按手机 / 平板的统一内存架构保守估算，带宽与 GPU 算力可能与实际有差异，仅供估算参考`,
+    };
+  }
+  const m = String(cpuName || '').match(/apple\s+m(\d+)\s*(ultra|max|pro)?/i);
+  if (!m) return null;
+  const gen = parseInt(m[1], 10);
+  if (!(gen >= 1 && gen <= 30)) return null;
+  const raw = m[2] ? m[2].toLowerCase() : '';
+  const tier = raw ? raw[0].toUpperCase() + raw.slice(1) : '';
+  const base = APPLE_TIER_BASE[tier];
+  if (!base) return null;
+  // 已知最高代际（M5），之后按代际增长推算；低于或等于已知代但档位缺失（如 M5 Ultra 未收录）时同样按基线推算
+  const d = Math.max(0, gen - 5);
+  const bw = +(base.bw * Math.pow(1.27, d)).toFixed(1);
+  const tfPerCore = +(base.tfPerCore * Math.pow(1.10, d)).toFixed(3);
+  const gpuCores = base.gpuCores;
+  const aneTops = +(base.ane * Math.pow(1.15, d)).toFixed(1);
+  const cpuGF = Math.round(base.cpuGF * Math.pow(1.12, d));
+  const key = `M${gen}${tier ? ' ' + tier : ''}`;
+  return {
+    key, bw, gpuCores, gpuFp32: +(gpuCores * tfPerCore).toFixed(2), aneTops, cpuGF,
+    cpuCores: base.cpuCores, tfPerCore, estimated: true,
+    note: `规格表未收录 ${key}，以上代（M5 系列）为基线、按代际规律推算，仅供估算参考`,
+  };
+}
+
+/** 先查规格表，未命中再按代际推算；均失败返回 null */
+function resolveAppleChip(cpuName, gpuCoresDetected) {
+  const known = lookupAppleChip(cpuName, gpuCoresDetected);
+  if (known) return { ...known, tfPerCore: known.gpuFp32 / Math.max(1, known.gpuCores), estimated: false };
+  const est = estimateAppleChip(cpuName);
+  if (est && Number.isFinite(gpuCoresDetected) && gpuCoresDetected > 0) {
+    est.gpuCores = Math.min(gpuCoresDetected, est.gpuCores * 2);
+    est.gpuFp32 = +(est.gpuCores * est.tfPerCore).toFixed(2);
+  }
+  return est;
+}
+
+module.exports = { lookupAppleChip, resolveAppleChip, estimateAppleChip, APPLE_TIER_BASE, estimateCpuGflops, detectNpu, estimateRamBandwidth };
