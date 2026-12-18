@@ -1,10 +1,11 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
 let win = null;
 let lastResult = null;
+let lastCatalog = null;
 
 function createWindow() {
   const opts = {
@@ -57,12 +58,105 @@ ipcMain.handle('scan', async () => {
     const res = await detectAll((msg) => {
       if (win && !win.isDestroyed()) win.webContents.send('scan:progress', msg);
     }, { cacheFile: path.join(app.getPath('userData'), 'catalog-cache.json') });
+    lastCatalog = res.catalogData || null;
+    delete res.catalogData;
     lastResult = res;
     return { ok: true, data: res };
   } catch (err) {
     return { ok: false, error: String((err && err.stack) || err) };
   }
 });
+
+ipcMain.handle('device:search', async (_e, query) => {
+  try {
+    const { searchDevices } = require('./detect/devices');
+    return { ok: true, data: searchDevices(query) };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err) };
+  }
+});
+
+ipcMain.handle('device:search-web', async (_e, query) => {
+  try {
+    const { searchDevicesWeb } = require('./detect/devices');
+    return { ok: true, data: await searchDevicesWeb(query) };
+  } catch (err) {
+    return { ok: true, data: { query, results: [], links: [] } };
+  }
+});
+
+ipcMain.handle('device:estimate', async (_e, payload) => {
+  try {
+    const { buildProfile, buildWebDeviceProfile } = require('./detect/devices');
+    const profile = payload && payload.item && payload.item.web
+      ? buildWebDeviceProfile(payload.item, (payload && payload.variant) || {})
+      : buildProfile(payload && payload.deviceId, (payload && payload.variant) || {});
+    if (payload && Array.isArray(payload.sources) && profile.simulated) profile.simulated.sources = payload.sources.slice(0, 6);
+    return await estimateProfile(profile);
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err) };
+  }
+});
+
+// 整机结果的网络信息源（选中机型时按需加载，不阻塞搜索本身）
+ipcMain.handle('device:sources', async (_e, name) => {
+  try {
+    const { smartSearch } = require('./websearch');
+    const links = await smartSearch(`${String(name || '').replace(/（[^）]*）/g, '')} 规格 参数`, { limit: 5, timeoutMs: 4200 });
+    return { ok: true, links };
+  } catch (err) {
+    return { ok: true, links: [] };
+  }
+});
+
+ipcMain.handle('hardware:search', async (_e, query) => {
+  try {
+    const { searchHardware } = require('./detect/hardware');
+    return { ok: true, data: await searchHardware(query) };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err) };
+  }
+});
+
+ipcMain.handle('hardware:estimate', async (_e, payload) => {
+  try {
+    const { buildHardwareProfile } = require('./detect/hardware');
+    const profile = buildHardwareProfile(payload && payload.item, (payload && payload.variant) || {});
+    return await estimateProfile(profile);
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err) };
+  }
+});
+
+ipcMain.handle('open-external', async (_e, url) => {
+  try {
+    if (/^https?:\/\//i.test(String(url || ''))) await shell.openExternal(url);
+    return true;
+  } catch (e) { return false; }
+});
+
+async function estimateProfile(profile) {
+  const { estimate } = require('./estimate');
+  const { fetchCatalog } = require('./catalog');
+  const pkg = require('../package.json');
+  let catalog = lastCatalog;
+  if (!catalog) {
+    catalog = await fetchCatalog({ cacheFile: path.join(app.getPath('userData'), 'catalog-cache.json') });
+    lastCatalog = catalog;
+  }
+  const est = estimate(profile, catalog);
+  return {
+    ok: true,
+    data: {
+      profile,
+      estimate: est,
+      catalog: est.catalog,
+      simulated: profile.simulated,
+      generatedAt: new Date().toISOString(),
+      appVersion: pkg.version,
+    },
+  };
+}
 
 ipcMain.handle('export-report', async (_e, { html, defaultName }) => {
   try {
@@ -80,8 +174,10 @@ ipcMain.handle('export-report', async (_e, { html, defaultName }) => {
 });
 
 // 供自动化截图/自测使用：渲染完成后若设置了 AISC_CAPTURE 环境变量则截图并退出
-ipcMain.on('render:done', async () => {
+ipcMain.on('render:done', async (_e, simulated) => {
   if (!process.env.AISC_CAPTURE || !win || win.isDestroyed()) return;
+  // 自动化测试：若设置了 AISC_UI_APPLY，则忽略本机结果渲染，只截取模拟设备估算结果
+  if (process.env.AISC_UI_TEST && process.env.AISC_UI_APPLY && !simulated) return;
   setTimeout(async () => {
     try {
       if (win.isDestroyed()) return;

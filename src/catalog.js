@@ -131,7 +131,7 @@ async function fetchJson(url, timeoutMs) {
   try {
     const res = await fetch(url, {
       signal: ctrl.signal,
-      headers: { Accept: 'application/json', 'User-Agent': 'ai-compute-scanner/1.1' },
+      headers: { Accept: 'application/json', 'User-Agent': 'ai-compute-scanner/1.3' },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
@@ -170,7 +170,7 @@ async function fetchCatalog(opts = {}) {
   for (const src of SOURCES) {
     try {
       onProgress(`联网获取最新大模型榜单（${src.label}）…`);
-      const raw = await fetchJson(src.base + QUERY, 9000);
+      const raw = await fetchJson(src.base + QUERY, 6000);
       const models = buildCatalog(raw);
       if (models.length >= 6) {
         const data = { live: true, fromCache: false, source: src.label, sourceUrl: src.base, fetchedAt: Date.now(), models };
